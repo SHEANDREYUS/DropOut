@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
@@ -6,10 +6,9 @@ using System.Threading.Tasks;
 
 namespace Project__of_DropOut_Login
 {
-
     // 12/3/2026 updated with a name showing instead of a user's email
-    //12/7/2026 updated with addting the achievements, teacher's menu, 
-
+    // 12/7/2026 updated with adding the achievements, teacher's menu
+    // 12/10/2026 updated: 1 point per task (removed point input) & teacher View Class attendance confirmation
 
     internal class User
     {
@@ -32,12 +31,10 @@ namespace Project__of_DropOut_Login
         public string Name { get { return name; } }
         public int UserPoints { get { return userPoints; } }
 
-
         public bool login(string inputEmail, string inputPass)
         {
             return inputEmail == email && inputPass == pass;
         }
-
 
         // How the account is saved: email|password|name|points
         public string ToFileLine()
@@ -72,7 +69,6 @@ namespace Project__of_DropOut_Login
             this.filePath = filePath;
         }
 
-
         public void CreateIfMissing()
         {
             if (!File.Exists(filePath))
@@ -81,12 +77,10 @@ namespace Project__of_DropOut_Login
             }
         }
 
-
         public string[] ReadLines()
         {
             return File.ReadAllLines(filePath);
         }
-
 
         public void WriteLines(string[] lines)
         {
@@ -104,13 +98,13 @@ namespace Project__of_DropOut_Login
         private bool isCompleted;
         private int taskPoint;
 
-        // Constructor
-        public Task(int id, string title, DateTime deadline, int taskPoint)
+        // Constructor (every task is worth 1 point)
+        public Task(int id, string title, DateTime deadline, int taskPoint = 1)
         {
             this.id = id;
             this.title = title;
             this.deadline = deadline;
-            this.taskPoint = taskPoint;
+            this.taskPoint = 1;
             this.isCompleted = false;
         }
 
@@ -132,7 +126,6 @@ namespace Project__of_DropOut_Login
             return !isCompleted && deadline < DateTime.Now;
         }
     }
-
 
     // ---------- SUBJECT ----------
     internal class Subject
@@ -165,6 +158,15 @@ namespace Project__of_DropOut_Login
         public void AddTask(Task task)
         {
             tasks.Add(task);
+        }
+
+        // Confirms student attendance for a class session
+        public void ConfirmAttendance(bool present)
+        {
+            if (present && attendedClasses < totalClasses)
+            {
+                attendedClasses++;
+            }
         }
 
         // Methods
@@ -212,7 +214,6 @@ namespace Project__of_DropOut_Login
             return done;
         }
     }
-
 
     // ---------- TASK TRACKER ----------
     internal class TaskTracker
@@ -360,7 +361,7 @@ namespace Project__of_DropOut_Login
             return (double)completed / total * 100;
         }
 
-        // The user's points plus the points of every completed task
+        // The user's points plus the points of every completed task (1 point each)
         public int CalculatePoints(int userPoints)
         {
             int total = userPoints;
@@ -373,7 +374,6 @@ namespace Project__of_DropOut_Login
             return total;
         }
     }
-
 
     // ---------- CLASS ----------
     internal class Class
@@ -411,7 +411,6 @@ namespace Project__of_DropOut_Login
         }
     }
 
-
     // ---------- TEACHER (from the diagram) ----------
     internal class Teacher
     {
@@ -429,7 +428,6 @@ namespace Project__of_DropOut_Login
             }
         }
     }
-
 
     // ---------- USER ACHIEVEMENTS (from the diagram) ----------
     internal class UserAchievements
@@ -504,7 +502,6 @@ namespace Project__of_DropOut_Login
         }
     }
 
-
     internal class Program
     {
         // Two txt files: one for the users, one for the teachers
@@ -539,9 +536,8 @@ namespace Project__of_DropOut_Login
 
                 User loggedIn = null;
                 bool isTeacher = false;   // true if the account was found in teachers.txt
-                int attempts = 3;
 
-                while (attempts > 0 && loggedIn == null)
+                while (loggedIn == null)
                 {
                     Console.Write("Email: ");
                     string email = Console.ReadLine();
@@ -573,51 +569,36 @@ namespace Project__of_DropOut_Login
 
                     if (loggedIn == null)
                     {
-                        attempts--;
-                        Console.WriteLine("\nInvalid login. Attempts left: " + attempts + "\n");
+                        Console.WriteLine("\nInvalid email or password. Please try again.\n");
                     }
                 }
 
-                if (loggedIn == null)
+                Console.WriteLine("\nLogin successful! Welcome, " + loggedIn.Name + ".");
+
+                // Short pause so the welcome message can be read, then the loading starts by itself
+                System.Threading.Thread.Sleep(1500);
+
+                ShowLoading();
+
+                if (isTeacher)
                 {
-                    Console.WriteLine("Too many failed attempts. Access denied.");
-                    running = false;
+                    TeacherMenu(loggedIn);
                 }
                 else
                 {
-                    Console.WriteLine("\nLogin successful! Welcome, " + loggedIn.Name + ".");
+                    // Start with a fresh tracker for this user
+                    tracker = new TaskTracker();
+                    nextTaskId = 1;
 
-                    // Short pause so the welcome message can be read, then the loading starts by itself
-                    System.Threading.Thread.Sleep(1500);
-
-                    ShowLoading();
-
-                    if (isTeacher)
-                    {
-                        TeacherMenu();
-                    }
-                    else
-                    {
-                        // Start with a fresh tracker for this user
-                        tracker = new TaskTracker();
-                        nextTaskId = 1;
-
-                        LoadTasks(loggedIn);
-                        SyncPoints(loggedIn);   // points = points of the finished tasks
-                        UserMenu(loggedIn);
-                    }
-
-                    // The menu returned, so the user logged out: short pause, then back to the login
-                    System.Threading.Thread.Sleep(1000);
+                    LoadTasks(loggedIn);
+                    SyncPoints(loggedIn);   // points = points of the finished tasks
+                    UserMenu(loggedIn);
                 }
+
+                // The menu returned, so the user logged out: short pause, then back to the login
+                System.Threading.Thread.Sleep(1000);
             }
-
-            Console.WriteLine("\nPress any key to exit...");
-            Console.ReadKey();
-
-            //To be continued
         }
-
 
         // user menu
         static void UserMenu(User user)
@@ -627,35 +608,40 @@ namespace Project__of_DropOut_Login
             while (choice != "0")
             {
                 Console.Clear();
-                Console.WriteLine("=== USER MENU ===");
-                Console.WriteLine("1. Achievements");
-                Console.WriteLine("2. User Preferences");
-                Console.WriteLine("3. Calendar");
-                Console.WriteLine("4. Grade Calculator");
-                Console.WriteLine("5. Task Tracker");
+                Console.WriteLine("=== STUDENT MENU ===");
+                Console.WriteLine("1. Task Tracker");
+                Console.WriteLine("2. Calendar");
+                Console.WriteLine("3. Achievements");
+                Console.WriteLine("4. Customize UI");
+                Console.WriteLine("5. Calculate Grade");
+                Console.WriteLine("6. Contact Support");
                 Console.WriteLine("0. Logout");
                 Console.Write("Choose: ");
                 choice = Console.ReadLine();
 
                 if (choice == "1")
                 {
-                    ViewAchievements(user);
+                    ViewTaskTracker(user);
                 }
                 else if (choice == "2")
                 {
-                    UserPreferences();
+                    Calendar();
                 }
                 else if (choice == "3")
                 {
-                    Calendar();
+                    ViewAchievements(user);
                 }
                 else if (choice == "4")
                 {
-                    GradeCalculator();
+                    CustomizeUI();
                 }
                 else if (choice == "5")
                 {
-                    ViewTaskTracker(user);
+                    GradeCalculator();
+                }
+                else if (choice == "6")
+                {
+                    ContactSupport();
                 }
                 else if (choice == "0")
                 {
@@ -669,9 +655,43 @@ namespace Project__of_DropOut_Login
             }
         }
 
+        static void Calendar()
+        {
+            StartPage("CALENDAR");
+
+            // Content for this page goes here
+
+            EndPage();
+        }
+
+        static void CustomizeUI()
+        {
+            StartPage("CUSTOMIZE UI");
+
+            // Not implemented yet
+
+            EndPage();
+        }
+
+        static void GradeCalculator()
+        {
+            StartPage("CALCULATE GRADE");
+
+            // Not implemented yet
+
+            EndPage();
+        }
+
+        static void ContactSupport()
+        {
+            StartPage("CONTACT SUPPORT");
+
+            // Not implemented yet
+
+            EndPage();
+        }
 
         // Achievements page: the points come from the finished tasks of the Task Tracker.
-        // Achievements still to earn are "In Progress", finished ones move to "Achieved".
         static void ViewAchievements(User user)
         {
             StartPage("ACHIEVEMENTS");
@@ -763,31 +783,21 @@ namespace Project__of_DropOut_Login
             EndPage();
         }
 
-
         static void UserPreferences()
         {
             StartPage("USER PREFERENCES");
-
-            // Content for this page goes here
-
             EndPage();
         }
 
         static void Calendar()
         {
             StartPage("CALENDAR");
-
-            // Content for this page goes here
-
             EndPage();
         }
 
         static void GradeCalculator()
         {
             StartPage("GRADE CALCULATOR");
-
-            // Content for this page goes here
-
             EndPage();
         }
 
@@ -827,10 +837,8 @@ namespace Project__of_DropOut_Login
             }
         }
 
-
         // ---------- Task Tracker functions ----------
 
-        // Shows how many of all the tasks are completed
         static void ShowProgressBar()
         {
             int done = tracker.GetCompletedTasks().Count;
@@ -849,8 +857,6 @@ namespace Project__of_DropOut_Login
             Console.WriteLine("Progress: [" + new string('#', filled) + new string('-', width - filled) + "] " + percent + "% (" + done + "/" + total + " tasks)");
         }
 
-        // Asks for the rest of the subject's details, adds it to the tracker and saves it
-        // (returns null if the details are not valid)
         static Subject CreateSubject(User user, string code)
         {
             Console.Write("Subject name: ");
@@ -926,21 +932,13 @@ namespace Project__of_DropOut_Login
                 return;
             }
 
-            // The task is due at the end of the chosen day
+            // Points input removed: every task is automatically worth 1 point
             DateTime deadline = ReadDate("Deadline (yyyy-mm-dd): ").Date.AddHours(23).AddMinutes(59);
-            int points = ReadInt("Task points: ");
-
-            if (points < 0)
-            {
-                Console.WriteLine("\nPoints cannot be negative.");
-                EndPage();
-                return;
-            }
 
             int id = nextTaskId;
             nextTaskId++;
 
-            subject.AddTask(new Task(id, title, deadline, points));
+            subject.AddTask(new Task(id, title, deadline, 1));
             SaveTasks(user);
 
             Console.WriteLine("\nTask added (ID " + id + ").");
@@ -1010,7 +1008,7 @@ namespace Project__of_DropOut_Login
             SaveTasks(user);     // saves the finished task in tasks.txt
             SyncPoints(user);    // moves the task's points to the user (and saves users.txt)
 
-            Console.WriteLine("\n\"" + task.Title + "\" marked as complete. +" + task.TaskPoint + " points!");
+            Console.WriteLine("\n\"" + task.Title + "\" marked as complete. +1 point!");
             Console.WriteLine("Total points from finished tasks: " + user.UserPoints);
 
             // Tell the user about any achievement this unlocked
@@ -1025,9 +1023,6 @@ namespace Project__of_DropOut_Login
             EndPage();
         }
 
-
-        // The user's points always equal the points of their finished tasks.
-        // Everyone starts at 0 and users.txt is updated whenever the total changes.
         static void SyncPoints(User user)
         {
             int total = tracker.CalculatePoints(0);   // 0 + points of every finished task
@@ -1039,7 +1034,6 @@ namespace Project__of_DropOut_Login
             }
         }
 
-        // Lists the finished tasks and the points each one gave
         static void ShowFinishedTasks()
         {
             List<Task> done = tracker.GetCompletedTasks();
@@ -1053,12 +1047,10 @@ namespace Project__of_DropOut_Login
 
             foreach (Task t in done)
             {
-                Console.WriteLine("  [" + t.Id + "] " + t.Title + "  +" + t.TaskPoint + " pts");
+                Console.WriteLine("  [" + t.Id + "] " + t.Title + "  +" + t.TaskPoint + " pt");
             }
         }
 
-
-        // Writes one line in the given colour, then goes back to the normal colour
         static void PrintColored(string text, ConsoleColor color)
         {
             Console.ForegroundColor = color;
@@ -1066,8 +1058,6 @@ namespace Project__of_DropOut_Login
             Console.ResetColor();
         }
 
-
-        // Prints a list of tasks, one per line
         static void PrintTasks(List<Task> tasks)
         {
             if (tasks.Count == 0)
@@ -1089,11 +1079,10 @@ namespace Project__of_DropOut_Login
                     status = "Overdue";
                 }
 
-                Console.WriteLine("[" + t.Id + "] " + t.Title + " | Due: " + t.Deadline.ToString("yyyy-MM-dd") + " | " + t.TaskPoint + " pts | " + status);
+                Console.WriteLine("[" + t.Id + "] " + t.Title + " | Due: " + t.Deadline.ToString("yyyy-MM-dd") + " | " + t.TaskPoint + " pt | " + status);
             }
         }
 
-        // Keeps asking until a whole number is typed
         static int ReadInt(string message)
         {
             while (true)
@@ -1111,7 +1100,6 @@ namespace Project__of_DropOut_Login
             }
         }
 
-        // Keeps asking until a valid date is typed
         static DateTime ReadDate(string message)
         {
             while (true)
@@ -1129,9 +1117,9 @@ namespace Project__of_DropOut_Login
             }
         }
 
+        // ================= TEACHER MENU =================
 
-        // teacher menu
-        static void TeacherMenu()
+        static void TeacherMenu(User teacher)
         {
             string choice = "";
 
@@ -1140,23 +1128,13 @@ namespace Project__of_DropOut_Login
                 Console.Clear();
                 Console.WriteLine("=== TEACHER MENU ===");
                 Console.WriteLine("1. View Class");
-                Console.WriteLine("2. Check Attendance");
-                Console.WriteLine("3. Update Student List");
                 Console.WriteLine("0. Logout");
                 Console.Write("Choose: ");
                 choice = Console.ReadLine();
 
                 if (choice == "1")
                 {
-                    ViewClass();
-                }
-                else if (choice == "2")
-                {
-                    CheckAttendance();
-                }
-                else if (choice == "3")
-                {
-                    UpdateStudentList();
+                    ViewClass(teacher);
                 }
                 else if (choice == "0")
                 {
@@ -1170,37 +1148,131 @@ namespace Project__of_DropOut_Login
             }
         }
 
-
-        // Empty for now - to be filled in later
-        static void ViewClass()
+        // Teacher picks a specific class they teach, views enrolled students, and confirms attendance
+        static void ViewClass(User teacher)
         {
             StartPage("VIEW CLASS");
 
-            // Check Student List goes here (the student list is shown inside View Class)
+            // Collect all distinct classes taught by this teacher across all students
+            List<string> classCodes = new List<string>();
+            List<string> classNames = new List<string>();
 
-            EndPage();
+            foreach (User student in users)
+            {
+                tracker = new TaskTracker();
+                nextTaskId = 1;
+                LoadTasks(student);
+
+                foreach (Subject s in tracker.GetSubjects())
+                {
+                    if (s.Teacher.Equals(teacher.Name, StringComparison.OrdinalIgnoreCase) && !classCodes.Contains(s.CourseCode))
+                    {
+                        classCodes.Add(s.CourseCode);
+                        classNames.Add(s.Name);
+                    }
+                }
+            }
+
+            if (classCodes.Count == 0)
+            {
+                Console.WriteLine("No classes found under your name (" + teacher.Name + ").");
+                EndPage();
+                return;
+            }
+
+            Console.WriteLine("Your Classes:");
+            for (int i = 0; i < classCodes.Count; i++)
+            {
+                Console.WriteLine((i + 1) + ". [" + classCodes[i] + "] " + classNames[i]);
+            }
+
+            int classChoice = ReadInt("\nSelect a class number (0 to go back): ") - 1;
+
+            if (classChoice < 0 || classChoice >= classCodes.Count)
+            {
+                return;
+            }
+
+            string selectedCode = classCodes[classChoice];
+            string selectedName = classNames[classChoice];
+
+            // Inside the chosen class: show student list & confirm attendance
+            string action = "";
+
+            while (action != "0")
+            {
+                StartPage(selectedCode + " - " + selectedName);
+
+                List<User> enrolledStudents = new List<User>();
+
+                foreach (User student in users)
+                {
+                    tracker = new TaskTracker();
+                    nextTaskId = 1;
+                    LoadTasks(student);
+
+                    Subject sub = tracker.FindSubject(selectedCode);
+                    if (sub != null && sub.Teacher.Equals(teacher.Name, StringComparison.OrdinalIgnoreCase))
+                    {
+                        enrolledStudents.Add(student);
+                    }
+                }
+
+                Console.WriteLine("Students in " + selectedCode + ":");
+                for (int i = 0; i < enrolledStudents.Count; i++)
+                {
+                    User student = enrolledStudents[i];
+                    tracker = new TaskTracker();
+                    LoadTasks(student);
+                    Subject sub = tracker.FindSubject(selectedCode);
+
+                    Console.WriteLine((i + 1) + ". " + student.Name + " | Attendance: " + sub.AttendedClasses + "/" + sub.TotalClasses + " (" + sub.GetAttendance().ToString("0.0") + "%)");
+                }
+
+                Console.WriteLine("\n1. Confirm Student Attendance");
+                Console.WriteLine("0. Back");
+                Console.Write("Choose: ");
+                action = Console.ReadLine().Trim();
+
+                if (action == "1")
+                {
+                    int studentChoice = ReadInt("\nSelect student number (0 to cancel): ") - 1;
+
+                    if (studentChoice >= 0 && studentChoice < enrolledStudents.Count)
+                    {
+                        User targetStudent = enrolledStudents[studentChoice];
+
+                        // Load target student's tracker so SaveTasks keeps all their subjects & tasks
+                        tracker = new TaskTracker();
+                        nextTaskId = 1;
+                        LoadTasks(targetStudent);
+
+                        Subject sub = tracker.FindSubject(selectedCode);
+
+                        Console.Write("Confirm " + targetStudent.Name + " attended " + selectedCode + "? (y/n): ");
+                        string confirm = Console.ReadLine().Trim().ToLower();
+
+                        if (confirm == "y")
+                        {
+                            sub.ConfirmAttendance(true);
+                            SaveTasks(targetStudent);
+                            Console.WriteLine("\nAttendance confirmed! (" + sub.AttendedClasses + "/" + sub.TotalClasses + ")");
+                            WaitForKey("Press any key to continue...");
+                        }
+                        else if (confirm == "n")
+                        {
+                            sub.ConfirmAttendance(false);
+                            SaveTasks(targetStudent);
+                            Console.WriteLine("\nMarked absent. (" + sub.AttendedClasses + "/" + sub.TotalClasses + ")");
+                            WaitForKey("Press any key to continue...");
+                        }
+                    }
+                }
+            }
         }
 
-        static void CheckAttendance()
-        {
-            StartPage("CHECK ATTENDANCE");
+        // ================= PAGE & FILE HELPERS =================
 
-            // Content for this page goes here
-
-            EndPage();
-        }
-
-        static void UpdateStudentList()
-        {
-            StartPage("UPDATE STUDENT LIST");
-
-            // Content for this page goes here
-
-            EndPage();
-        }
-
-
-        // Clears the screen and shows the page title (the "next page")
         static void StartPage(string title)
         {
             ShowLoading();
@@ -1209,7 +1281,6 @@ namespace Project__of_DropOut_Login
             Console.WriteLine();
         }
 
-        // Shows "Loading." then "Loading.." ... up to four dots before a new page
         static void ShowLoading()
         {
             Console.Clear();
@@ -1224,7 +1295,6 @@ namespace Project__of_DropOut_Login
             System.Threading.Thread.Sleep(350);
         }
 
-        // Waits for a key, then goes back to the menu
         static void EndPage()
         {
             WaitForKey("Press any key to go back to the menu...");
@@ -1235,7 +1305,6 @@ namespace Project__of_DropOut_Login
             Console.WriteLine("\n" + message);
             Console.ReadKey();
         }
-
 
         // Reads tasks.txt and loads the subjects and tasks of this user
         // SUBJECT|ownerEmail|courseCode|name|teacher|totalClasses|attendedClasses
@@ -1274,7 +1343,7 @@ namespace Project__of_DropOut_Login
 
                     if (subject != null && int.TryParse(parts[3], out id) && DateTime.TryParse(parts[5], out deadline) && int.TryParse(parts[6], out points))
                     {
-                        Task task = new Task(id, parts[4], deadline, points);
+                        Task task = new Task(id, parts[4], deadline, 1);
 
                         if (parts[7] == "1")
                         {
@@ -1329,7 +1398,6 @@ namespace Project__of_DropOut_Login
             tasksFile.WriteLines(lines.ToArray());
         }
 
-
         // Reads achievements.txt (id|title|description|pointReq per line)
         static void LoadAchievements()
         {
@@ -1341,7 +1409,7 @@ namespace Project__of_DropOut_Login
             {
                 if (line.Trim() == "") continue;
 
-                string[] parts = line.Split('|');   // parts[0] = id, parts[1] = title, parts[2] = description, parts[3] = points required
+                string[] parts = line.Split('|');
 
                 if (parts.Length == 4)
                 {
@@ -1355,10 +1423,7 @@ namespace Project__of_DropOut_Login
             }
         }
 
-
         // Reads one txt file and fills the given list
-        // Each line is: email|password|name|points   (points are optional and start at 0)
-        // (lines from the old format with an ID in them are still understood, the ID is ignored)
         static void LoadAccounts(TxtFileReader file, List<User> list)
         {
             file.CreateIfMissing();
@@ -1378,33 +1443,29 @@ namespace Project__of_DropOut_Login
 
                 if (parts.Length == 3)
                 {
-                    // email|password|name
                     pass = parts[1].Trim();
                     name = parts[2].Trim();
                 }
                 else if (parts.Length == 4 && int.TryParse(parts[3].Trim(), out points))
                 {
-                    // email|password|name|points
                     pass = parts[1].Trim();
                     name = parts[2].Trim();
                 }
                 else if (parts.Length == 4)
                 {
-                    // old format: email|id|password|name
                     pass = parts[2].Trim();
                     name = parts[3].Trim();
                     points = 0;
                 }
                 else if (parts.Length == 5)
                 {
-                    // old format: email|id|password|name|points
                     pass = parts[2].Trim();
                     name = parts[3].Trim();
                     int.TryParse(parts[4].Trim(), out points);
                 }
                 else
                 {
-                    continue;   // not a valid line
+                    continue;
                 }
 
                 list.Add(new User(email, pass, name, points));
